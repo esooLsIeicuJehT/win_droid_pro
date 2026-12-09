@@ -83,7 +83,7 @@ Release gates
 
 - Test touch, mouse, keyboard, gamepad, clipboard, audio output, and audio input separately.
 - Verify attach, detach, claim, release, control transfer, and bulk transfer behavior on physical USB hardware.
-- Add timeouts and cancellation for blocking operations.
+- Add timeouts and cancellation for blocking operations. The current native USB read path calls `poll` with an infinite timeout, and coroutine cancellation does not interrupt that native wait. Replace it with a bounded, cancellable read design before treating USB reads as production-ready.
 - Document tested device classes and limitations.
 - Do not advertise Windows guest USB passthrough until guest integration exists and passes end-to-end tests.
 - Do not claim audio or controller support based only on the presence of a UI setting or native library.
