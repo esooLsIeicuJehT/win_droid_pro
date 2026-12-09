@@ -77,3 +77,9 @@ Network setting limitation
 --------------------------
 
 The container networking option currently changes Windows Internet Settings proxy values. It does not create a firewall, block direct network sockets, or isolate an application from the network. Software that ignores the proxy can still connect. Do not rely on this option to safely run untrusted Windows applications.
+
+
+USB read behavior
+-----------------
+
+USB reads currently run on an I/O dispatcher, but the native read operation can wait indefinitely for device data. Cancelling the calling coroutine does not currently interrupt that native wait. Avoid starting a read unless the caller can safely manage its lifetime. A bounded and cancellable read implementation is still required for production use.
