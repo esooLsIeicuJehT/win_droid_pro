@@ -247,6 +247,26 @@ class RegistryManagerTest {
     }
 
     @Test
+    fun getRegistryValue_doesNotMatchSiblingKeyPrefixes() = runBlocking {
+        val containerDir = tempFolder.newFolder("container_prefix_sibling")
+        File(containerDir, "user.reg").writeText("""
+            WINE REGISTRY Version 2
+
+            [Software\\TestMore] 123456
+            "Existing"="Wrong section"
+        """.trimIndent())
+
+        val container = Container(name = "TestContainer", prefixPath = containerDir.absolutePath)
+        val value = registryManager.getRegistryValue(
+            container,
+            "HKCU\\Software\\Test",
+            "Existing"
+        )
+
+        assertEquals(null, value)
+    }
+
+    @Test
     fun getRegistryValue_returnsNullForMissingKey() = runBlocking {
         val containerDir = tempFolder.newFolder("container_prefix_missing")
         val userReg = File(containerDir, "user.reg")
