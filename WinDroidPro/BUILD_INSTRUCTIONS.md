@@ -1,12 +1,21 @@
-# Build instructions
+Build instructions
 
-For an isolated phone test, add `-PwindroidCheck=true` to the Gradle build command. This builds **WinDroid Pro Check** (`com.windroiddbg`) alongside the normal app and relocates its guest binaries to that app's private directory. It requires its own runtime setup and does not share containers or games with the main install. GitHub Actions publishes both APK variants. Debug signing keys from separate CI runs may differ; avoid uninstalling an existing app with valuable data to work around a signature mismatch.
+WinDroid Pro is built with Android Studio tooling, Gradle, and a pinned upstream runtime submodule. Use a supported desktop build host or GitHub Actions. Building directly inside a standard Android or Termux environment is not currently supported because the official Android NDK depends on host executables.
 
-Use a Linux, macOS or Windows build host with JDK 17, Python 3.10+ and Android SDK command-line tools. Official NDK host tools do not run directly in Android/Termux; use GitHub Actions when building from your phone.
+Build requirements
 
-## First build
+- Linux, macOS, or Windows
+- JDK 17
+- Python 3.10 or later
+- Android SDK platform 35
+- Android build tools 34.0.0
+- Android NDK 27.2.12479018
+- CMake 3.22.1
+- Git with submodule support
 
-From the repository root:
+First build
+
+Run these commands from the repository root:
 
 ```sh
 git submodule update --init --recursive
@@ -16,7 +25,11 @@ sdkmanager "platforms;android-35" "build-tools;34.0.0" "platform-tools" "ndk;27.
 sdkmanager --licenses
 ```
 
-Set `JAVA_HOME` to your JDK 17 and `ANDROID_HOME` to the SDK directory, or create ignored `local.properties` with `sdk.dir=/absolute/path/to/android-sdk`. On Windows use `gradlew.bat` and set `WINDROID_PYTHON=python` if `python3` is unavailable.
+Set JAVA_HOME to your JDK 17 installation and ANDROID_HOME to your Android SDK directory. You can also create an ignored local.properties file containing the absolute SDK path.
+
+On Windows, use gradlew.bat. If the Python executable is named python rather than python3, set WINDROID_PYTHON=python.
+
+Run the checks and build a debug APK:
 
 ```sh
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
@@ -24,18 +37,30 @@ python3 -m unittest discover -s scripts -p 'test_*.py' -v
 python3 scripts/verify_runtime.py app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The debug APK is signed for local testing and appears at `app/build/outputs/apk/debug/app-debug.apk`. First builds download Gradle/dependencies, relocate bundled runtime paths and compile native code; allow several minutes and several GB of build storage. Runtime preparation is cached in `runtime/build/prepared`.
+The debug APK is written to app/build/outputs/apk/debug/app-debug.apk. The first build downloads Gradle and dependency artifacts, prepares the pinned runtime, relocates required runtime paths, and compiles native code. Allow several gigabytes of free build storage.
 
-The preparation script requires the pinned, unmodified upstream commit. Change its pin and review all patches together when updating the engine. Never change `com.windroidpro` or the `rfs` runtime-directory name without also reviewing guest ELF paths; their equal-length replacement preserves binary offsets.
+Runtime source and reproducibility
 
-## Release
+The runtime preparation process expects the pinned upstream submodule revision. Review the upstream changes and all local patches together whenever the pin is updated. Do not update the runtime revision without reviewing licensing, native compatibility, binary relocation, and the runtime verification tests.
+
+The application ID and runtime directory names are part of the runtime integration. Changing com.windroidpro or the rfs runtime directory requires reviewing guest executable paths and the path relocation logic. Preserve the existing relocation constraints unless the binary patching process is redesigned and tested.
+
+Optional diagnostic build
+
+To build the separate diagnostic installation, add -PwindroidCheck=true to the Gradle command. This produces WinDroid Pro Check with a separate application ID and private runtime directory. It requires its own runtime setup and does not share containers or imported applications with the main installation.
+
+Release build
+
+Run:
 
 ```sh
 ./gradlew :app:assembleRelease
 ```
 
-The release APK is **unsigned**. Use your own private signing key and Android SDK `zipalign` followed by `apksigner`; do not use a repository-provided key. Keep the same signer for future upgrades. Runtime JNI classes are retained by consumer rules.
+The release APK is unsigned by default. Sign it with a production key generated and stored outside the repository. Use Android SDK zipalign and apksigner to align and sign the package, then verify the signature. Never use a development key or commit signing credentials. Keep the same signing identity for future application updates.
 
-## GitHub Actions
+GitHub Actions
 
-The Build APK workflow checks out submodules, installs Python/runtime tools, runs host and JVM tests plus Android lint, builds the debug APK, checks bundled guest loaders and uploads the APK as an artifact. It runs on pull requests, pushes to main/master and manual dispatch. A passing workflow does not replace testing on an ARM64 Android phone.
+The Build APK workflow checks out the repository and submodules, installs the required build tools, runs automated tests and lint, builds the APK, verifies runtime contents, and uploads build artifacts. Review the complete workflow result and logs before using an artifact.
+
+A successful CI run confirms that the configured checks passed. It does not replace physical-device acceptance testing or establish compatibility with every Windows application.
