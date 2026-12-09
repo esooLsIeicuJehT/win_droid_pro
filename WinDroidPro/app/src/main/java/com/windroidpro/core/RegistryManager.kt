@@ -28,9 +28,19 @@ class RegistryManager @Inject constructor(
     }
 
     internal fun generateRegContent(keyPath: String, valueName: String, value: String): String {
-        require(keyPath.isNotBlank()) { "Registry key path must not be blank" }
-        return ("Windows Registry Editor Version 5.00\n" +
-            generateRegFragment(keyPath, valueName, value)).trimEnd()
+        require(keyPath.isNotBlank()) { "Enter a registry key path." }
+        requireSafeRegistryText(keyPath, "Registry key path")
+        requireSafeRegistryText(valueName, "Registry value name")
+        requireSafeRegistryText(value, "Registry value")
+
+        return "Windows Registry Editor Version 5.00\n" +
+            generateRegFragment(keyPath, valueName, value)
+    }
+
+    private fun requireSafeRegistryText(value: String, fieldName: String) {
+        require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
+            "$fieldName cannot contain line breaks or null characters."
+        }
     }
 
     suspend fun setRegistryValue(
@@ -71,10 +81,18 @@ class RegistryManager @Inject constructor(
             for (line in lines) {
                 val trimmed = line.trim()
                 if (trimmed.startsWith("[")) {
-                    if (trimmed.startsWith(sectionHeaderStart, ignoreCase = true)) {
-                        insideTargetSection = true
+                    val closingBracket = trimmed.indexOf(']')
+                    val sectionName = if (closingBracket >= 0) {
+                        trimmed.substring(0, closingBracket + 1)
                     } else {
-                        if (insideTargetSection) return@useLines null
+                        ""
+                    }
+
+                    if (sectionName.equals(sectionHeaderStart, ignoreCase = true)) {
+                        insideTargetSection = true
+                    } else if (insideTargetSection) {
+                        return@useLines null
+                    } else {
                         insideTargetSection = false
                     }
                 } else if (insideTargetSection && trimmed.startsWith(targetPrefix, ignoreCase = true)) {

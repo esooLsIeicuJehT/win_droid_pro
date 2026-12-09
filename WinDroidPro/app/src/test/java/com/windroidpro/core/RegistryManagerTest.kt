@@ -125,6 +125,47 @@ class RegistryManagerTest {
     }
 
     @Test
+    fun generateRegContent_preservesRegistryFileTerminator() {
+        val content = registryManager.generateRegContent(
+            "HKEY_CURRENT_USER\\Software\\Test",
+            "Name",
+            "Value"
+        )
+
+        assertEquals(true, content.endsWith("\n"))
+    }
+
+    @Test
+    fun generateRegContent_keepsDefaultValueAndEscapedString() {
+        val content = registryManager.generateRegContent(
+            "HKEY_CURRENT_USER\\Software\\Test",
+            "",
+            "C:\\Windows"
+        )
+
+        assertEquals(true, content.contains("\n@=\"C:\\\\Windows\"\n"))
+    }
+
+    @Test
+    fun generateRegContent_rejectsLineBreakInjection() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            registryManager.generateRegContent(
+                "HKEY_CURRENT_USER\\Software\\Test\n[HKEY_CURRENT_USER\\Software\\Injected]",
+                "SafeName",
+                "SafeValue"
+            )
+        }
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            registryManager.generateRegContent(
+                "HKEY_CURRENT_USER\\Software\\Test",
+                "SafeName",
+                "SafeValue\n\"Injected\"=\"value\""
+            )
+        }
+    }
+
+    @Test
     fun applyRegistryPatch_executesRegedit() = runBlocking {
         val containerDir = tempFolder.newFolder("apply_prefix")
         File(containerDir, "drive_c/windows/system32").mkdirs()
@@ -203,6 +244,26 @@ class RegistryManagerTest {
 
         val valueAt = registryManager.getRegistryValue(container, "HKCU\\Software\\Test", "@")
         assertEquals("DefaultVal", valueAt)
+    }
+
+    @Test
+    fun getRegistryValue_doesNotMatchSiblingKeyPrefixes() = runBlocking {
+        val containerDir = tempFolder.newFolder("container_prefix_sibling")
+        File(containerDir, "user.reg").writeText("""
+            WINE REGISTRY Version 2
+
+            [Software\\TestMore] 123456
+            "Existing"="Wrong section"
+        """.trimIndent())
+
+        val container = Container(name = "TestContainer", prefixPath = containerDir.absolutePath)
+        val value = registryManager.getRegistryValue(
+            container,
+            "HKCU\\Software\\Test",
+            "Existing"
+        )
+
+        assertEquals(null, value)
     }
 
     @Test
