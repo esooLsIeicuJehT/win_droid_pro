@@ -6,6 +6,13 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Applies the optional Windows service startup list for a container.
+ *
+ * Commands run inside the Wine environment. A successful return code means
+ * the command completed; it does not guarantee that every Windows service
+ * exists or is supported by the selected Wine prefix.
+ */
 @Singleton
 class ServiceManager @Inject constructor(
     private val commandExecutor: CommandExecutor
@@ -13,13 +20,18 @@ class ServiceManager @Inject constructor(
 
     fun startServices(container: Container) {
         if (!container.enableServices) {
-            Timber.d("Services disabled for container ${container.name}")
+            Timber.d("Service startup is disabled for container ${container.name}")
             return
         }
 
-        val startupDir = File(container.prefixPath, "drive_c/windows/Start Menu/Programs/Startup")
+        val startupDir = File(
+            container.prefixPath,
+            "drive_c/windows/Start Menu/Programs/Startup"
+        )
         if (!startupDir.exists() && !startupDir.mkdirs()) {
-            throw IllegalStateException("Unable to create startup directory: $startupDir")
+            throw IllegalStateException(
+                "WinDroid Pro could not prepare the service startup folder for ${container.name}."
+            )
         }
 
         val batchFile = File(startupDir, "services_startup.bat")
@@ -33,35 +45,47 @@ class ServiceManager @Inject constructor(
         }
 
         batchFile.writeText(content)
-        Timber.i("Created service startup script for ${container.name}: ${batchFile.absolutePath}")
+        Timber.i("Prepared the service startup list for ${container.name}")
     }
 
     fun startService(container: Container, serviceName: String) {
-        Timber.d("Starting service $serviceName in container ${container.name}")
-        val workingDir = java.io.File(container.prefixPath, "drive_c/windows/system32").absolutePath
-        val escaped = serviceName.replace("\"", "\\\"")
-        val result = commandExecutor.execute("net", "start \"$escaped\"", workingDir)
-
-        if (result == 0) {
-            Timber.i("Service $serviceName started successfully")
-        } else {
-            Timber.e("Failed to start service $serviceName. Exit code: $result")
-        }
+        runServiceCommand(container, serviceName, "start")
     }
 
     fun stopService(container: Container, serviceName: String) {
-        Timber.d("Stopping service $serviceName in container ${container.name}")
-        val workingDir = java.io.File(container.prefixPath, "drive_c/windows/system32").absolutePath
-        val escaped = serviceName.replace("\"", "\\\"")
-        val result = commandExecutor.execute("net", "stop \"$escaped\"", workingDir)
+        runServiceCommand(container, serviceName, "stop")
+    }
 
-        if (result == 0) {
-            Timber.i("Service $serviceName ${if (action == "start") "started" else "stopped"} successfully")
-        } else {
-            throw IllegalStateException(
-                "Failed to $action service '$serviceName' in ${container.name}; exit code $result"
-            )
+    private fun runServiceCommand(
+        container: Container,
+        serviceName: String,
+        operation: String
+    ) {
+        require(serviceName.isNotBlank()) { "Enter a Windows service name first." }
+        require(operation == "start" || operation == "stop") {
+            "Unsupported Windows service operation."
         }
+
+        val workingDir = File(
+            container.prefixPath,
+            "drive_c/windows/system32"
+        ).absolutePath
+        val escapedName = escapeQuotedArgument(serviceName)
+        val exitCode = commandExecutor.execute(
+            "net",
+            "$operation \"$escapedName\"",
+            workingDir
+        )
+
+        if (exitCode == 0) {
+            Timber.i("Windows service command completed: $operation")
+            return
+        }
+
+        val message = "WinDroid Pro could not $operation the requested Windows service " +
+            "in ${container.name}. The Wine command returned exit code $exitCode."
+        Timber.e(message)
+        throw IllegalStateException(message)
     }
 
     private fun escapeQuotedArgument(value: String): String =
