@@ -28,9 +28,19 @@ class RegistryManager @Inject constructor(
     }
 
     internal fun generateRegContent(keyPath: String, valueName: String, value: String): String {
-        require(keyPath.isNotBlank()) { "Registry key path must not be blank" }
-        return ("Windows Registry Editor Version 5.00\n" +
-            generateRegFragment(keyPath, valueName, value))
+        require(keyPath.isNotBlank()) { "Enter a registry key path." }
+        requireSafeRegistryText(keyPath, "Registry key path")
+        requireSafeRegistryText(valueName, "Registry value name")
+        requireSafeRegistryText(value, "Registry value")
+
+        return "Windows Registry Editor Version 5.00\n" +
+            generateRegFragment(keyPath, valueName, value)
+    }
+
+    private fun requireSafeRegistryText(value: String, fieldName: String) {
+        require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
+            "$fieldName cannot contain line breaks or null characters."
+        }
     }
 
     suspend fun setRegistryValue(
