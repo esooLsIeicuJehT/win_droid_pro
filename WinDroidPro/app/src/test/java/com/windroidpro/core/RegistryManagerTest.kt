@@ -147,6 +147,25 @@ class RegistryManagerTest {
     }
 
     @Test
+    fun generateRegContent_rejectsLineBreakInjection() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            registryManager.generateRegContent(
+                "HKEY_CURRENT_USER\\Software\\Test\n[HKEY_CURRENT_USER\\Software\\Injected]",
+                "SafeName",
+                "SafeValue"
+            )
+        }
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            registryManager.generateRegContent(
+                "HKEY_CURRENT_USER\\Software\\Test",
+                "SafeName",
+                "SafeValue\n\"Injected\"=\"value\""
+            )
+        }
+    }
+
+    @Test
     fun applyRegistryPatch_executesRegedit() = runBlocking {
         val containerDir = tempFolder.newFolder("apply_prefix")
         File(containerDir, "drive_c/windows/system32").mkdirs()
