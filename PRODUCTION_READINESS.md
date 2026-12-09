@@ -49,6 +49,7 @@ Release gates
 - Review every exported activity, receiver, service, provider, intent filter, and file-sharing path.
 - Require explicit Android USB permission and validate the lifetime and ownership of every file descriptor.
 - Review network access, imported executable handling, archive extraction, path validation, and native entry points.
+- The current container networking toggle only changes Windows Internet Settings proxy values. It does not block direct sockets or provide a network sandbox. Do not use it as a security boundary for untrusted applications.
 - Test the app under current Android background execution, notification, and foreground-service rules.
 
 4. Graphics integration
