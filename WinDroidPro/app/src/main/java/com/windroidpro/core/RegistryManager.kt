@@ -81,10 +81,18 @@ class RegistryManager @Inject constructor(
             for (line in lines) {
                 val trimmed = line.trim()
                 if (trimmed.startsWith("[")) {
-                    if (trimmed.startsWith(sectionHeaderStart, ignoreCase = true)) {
-                        insideTargetSection = true
+                    val closingBracket = trimmed.indexOf(']')
+                    val sectionName = if (closingBracket >= 0) {
+                        trimmed.substring(0, closingBracket + 1)
                     } else {
-                        if (insideTargetSection) return@useLines null
+                        ""
+                    }
+
+                    if (sectionName.equals(sectionHeaderStart, ignoreCase = true)) {
+                        insideTargetSection = true
+                    } else if (insideTargetSection) {
+                        return@useLines null
+                    } else {
                         insideTargetSection = false
                     }
                 } else if (insideTargetSection && trimmed.startsWith(targetPrefix, ignoreCase = true)) {
