@@ -125,6 +125,28 @@ class RegistryManagerTest {
     }
 
     @Test
+    fun generateRegContent_preservesRegistryFileTerminator() {
+        val content = registryManager.generateRegContent(
+            "HKEY_CURRENT_USER\\Software\\Test",
+            "Name",
+            "Value"
+        )
+
+        assertEquals(true, content.endsWith("\n"))
+    }
+
+    @Test
+    fun generateRegContent_keepsDefaultValueAndEscapedString() {
+        val content = registryManager.generateRegContent(
+            "HKEY_CURRENT_USER\\Software\\Test",
+            "",
+            "C:\\Windows"
+        )
+
+        assertEquals(true, content.contains("\n@=\"C:\\\\Windows\"\n"))
+    }
+
+    @Test
     fun applyRegistryPatch_executesRegedit() = runBlocking {
         val containerDir = tempFolder.newFolder("apply_prefix")
         File(containerDir, "drive_c/windows/system32").mkdirs()
