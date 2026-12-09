@@ -1,98 +1,112 @@
-# WinDroid Pro production readiness
+WinDroid Pro production readiness
 
-Status: **PRE-PRODUCTION / RELEASE BLOCKED**
+Current status: pre-production. Do not publish this project as a production-ready Windows emulator until the release gates below have been completed and documented.
 
-This document is intentionally strict. A debug APK compiling is not the same thing as a production-ready Windows runtime.
+A successful debug build is useful evidence that the source compiles. It does not prove that the runtime can install, that a Windows application can launch, or that the experience is stable on supported hardware.
 
-## Completed hardening in this pass
+Completed hardening recorded in this branch
 
-- CI runs from the real `WinDroidPro` project directory and uses supported GitHub Actions.
-- Unit tests, Android lint, native compilation, and debug APK assembly are CI gates.
-- Release signing credentials are no longer hardcoded in source.
-- The previously committed release keystore has been removed from the current tree and must be considered compromised because it remains in Git history.
-- Release builds fail when any required runtime archive is missing, tiny, or not an XZ archive.
-- Runtime archive extraction rejects path traversal, links, unsupported entry types, excessive entry counts, and excessive expanded size.
-- USB JNI calls validate Java buffer bounds and transfer parameters before native I/O.
-- Native library loading fails closed instead of waiting forever after a load failure.
-- Broad legacy storage, package-install, and unused foreground-service permissions were removed.
-- The unused broad FileProvider was removed.
-- Fake container-launch success messaging was removed.
-- Simulated WSL behavior was removed. WSL now reports unsupported until a real backend exists.
-- Native Wine initialization no longer reports success unless an executable Wine runtime is actually available.
+- The build workflow uses supported GitHub Actions and builds from the Android project directory.
+- Unit tests, Android lint, native compilation, and debug APK assembly are included in the automated build process.
+- Release signing credentials are no longer stored in source code.
+- A previously committed signing key was removed from the current source tree. Because it remains in repository history, it must be treated as compromised and must never be used for a release.
+- Runtime verification checks required payloads and rejects missing, undersized, or incorrectly formatted archives.
+- Runtime extraction rejects path traversal, links, unsupported entry types, excessive entry counts, and excessive expanded size.
+- USB JNI entry points validate transfer parameters and Java buffer bounds before native I/O.
+- Native library loading reports failure instead of leaving callers waiting indefinitely.
+- Unneeded legacy storage, package installation, foreground service, and broad file provider access were removed.
+- UI actions that previously implied a successful launch without starting a process were corrected.
+- Simulated WSL behavior is no longer presented as a working feature.
+- Native Wine initialization does not report success unless the runtime executable is available.
 
-## Release blockers
+Release gates
 
-A production release MUST NOT be published until all of these are complete:
+1. Runtime source and payload
 
-1. **Real runtime payload**
-   - Replace the six zero-byte runtime placeholders with audited, licensed runtime artifacts.
-   - Record exact upstream source, version, checksum, license, and build provenance for each artifact.
-   - Do not mix arbitrary Wine/Box64/DXVK/Mesa/VKD3D bundles. They must be built and tested as one compatible runtime stack.
+- Confirm the pinned upstream source revision and the exact runtime components included in the build.
+- Record source, version, checksum, license, and build provenance for every distributed runtime component.
+- Verify that the Wine, Box64, graphics, audio, and translation components form a compatible runtime stack.
+- Ensure the build fails when required runtime content is absent or invalid.
+- Retain a reproducible process for preparing and verifying the runtime payload.
 
-2. **Runtime installer and launcher**
-   - Install/extract Wine, Box64 and graphics components into app-private storage.
-   - Make the runtime binaries executable and construct a deterministic runtime `PATH`/library path.
-   - Initialize a Wine prefix using the installed runtime.
-   - Launch a selected Windows executable through a supervised process model.
-   - Capture stdout/stderr and exit status and surface real launch errors to the UI.
-   - Add cancellation/cleanup for launched processes.
+2. Runtime installation and application launch
 
-3. **Graphics integration**
-   - Verify Mesa/Turnip/Zink support by GPU family.
-   - Install DXVK/VKD3D into the correct Wine prefix architecture paths.
-   - Validate Vulkan/OpenGL capability before enabling a backend.
-   - Test graceful fallback when Vulkan is unavailable.
+- Install runtime components into application-private storage.
+- Verify executable permissions and runtime library search paths.
+- Create and initialize a complete Wine prefix.
+- Launch a selected Windows executable through a supervised process lifecycle.
+- Capture useful output, exit status, and actionable errors.
+- Support process cancellation and cleanup.
+- Confirm that failed or interrupted setup can be retried without damaging existing container data.
 
-4. **Container lifecycle**
-   - Create a complete prefix during container creation, not only an empty directory.
-   - Add explicit states such as provisioning, ready, running, failed, and stopped.
-   - Persist last launch result and diagnostics.
-   - Prevent users from starting a container until provisioning completes successfully.
+3. Graphics integration
 
-5. **Application launcher**
-   - Implement a file picker/import flow for `.exe`/`.msi` files using scoped-storage APIs.
-   - Persist installed/registered Windows applications.
-   - Wire the Run action to the real launcher instead of a UI-only action.
+- Verify each supported graphics backend on the GPU families claimed by the project.
+- Install graphics translation components into the correct Wine prefix locations.
+- Check Vulkan and OpenGL capabilities before enabling a backend.
+- Verify fallback behavior when a graphics API or driver is unavailable.
+- Publish only tested graphics profiles and compatibility claims.
 
-6. **Settings**
-   - Remove or implement controls that currently only change in-memory Compose state.
-   - Persist supported settings through DataStore or Room.
-   - Apply every exposed setting to the actual runtime or omit it from release UI.
+4. Container lifecycle
 
-7. **USB passthrough validation**
-   - Use Android `UsbManager` permission/grant flow and owned file descriptors.
-   - Test attach, detach, claim/release, control and bulk transfers on physical devices.
-   - Add timeouts/cancellation for blocking reads.
-   - Build a device compatibility matrix.
+- Confirm that container creation provisions a complete and usable prefix.
+- Track meaningful states such as provisioning, ready, running, failed, and stopped.
+- Prevent launch when provisioning has not completed.
+- Persist useful launch results and diagnostics.
+- Test container update, export, import, deletion, and recovery.
 
-8. **Release signing and supply chain**
-   - Generate a brand-new production signing key outside the repository.
-   - Store signing material only in an approved secret store / CI secret.
-   - Produce checksums for release artifacts.
-   - Add dependency and runtime provenance documentation.
-   - Add third-party license notices for every bundled runtime component.
+5. Application library
 
-9. **Release CI**
-   - Add a signed release workflow after runtime artifacts and signing secrets exist.
-   - Gate release on tests, lint, runtime integrity checks, and signed artifact verification.
-   - Never publish an artifact from a failed or bypassed gate.
+- Verify importing complete application folders through Android's document picker.
+- Preserve supporting files and folder structure.
+- Persist imported application records correctly.
+- Confirm that the Run action starts the selected executable in the selected container.
+- Report launch failures rather than showing a success message when no process starts.
 
-10. **Device qualification**
-    - Smoke-test installation, first launch, container creation, runtime provisioning, application launch and cleanup on supported Android versions.
-    - Test at least one Adreno and one non-Adreno device if both are claimed supported.
-    - Record crash/ANR results and memory/storage requirements from real devices.
+6. Settings and user interface
 
-## Current runtime placeholders
+- Verify that every visible setting is persisted and applied to the runtime.
+- Remove controls that are decorative, unsupported, or only change temporary interface state.
+- Explain advanced settings in plain language.
+- Make unsupported features visibly unavailable rather than implying that they work.
 
-The following files are development placeholders and intentionally block release builds until replaced:
+7. USB support
 
-- `WinDroidPro/app/src/main/assets/wine-9.0-x86.tar.xz`
-- `WinDroidPro/app/src/main/assets/wine-9.0-x86_64.tar.xz`
-- `WinDroidPro/app/src/main/assets/box64.tar.xz`
-- `WinDroidPro/app/src/main/assets/mesa.tar.xz`
-- `WinDroidPro/app/src/main/assets/dxvk.tar.xz`
-- `WinDroidPro/app/src/main/assets/vkd3d.tar.xz`
+- Use Android USB permission requests and owned file descriptors.
+- Verify attach, detach, claim, release, control transfer, and bulk transfer behavior on physical hardware.
+- Add timeouts and cancellation for blocking operations.
+- Document tested device classes and limitations.
+- Do not advertise Windows guest USB passthrough until the guest integration exists and passes end-to-end tests.
 
-## Definition of done
+8. Signing and software supply chain
 
-WinDroid Pro is production-ready only when CI is green, the runtime is real and provenance-verified, a clean install can provision a container and launch a tested Windows application on supported hardware, release signing is external to source control, and every user-visible feature either works end-to-end or is absent from the release UI.
+- Generate a new production signing key outside the repository.
+- Store signing credentials only in an approved secret store.
+- Verify APK signatures and generate release checksums.
+- Record dependency and runtime provenance.
+- Include all required third-party notices and corresponding source availability.
+
+9. Release automation
+
+- Require tests, lint, runtime integrity checks, and signed artifact verification before publishing.
+- Prevent release publication when a required check fails.
+- Keep debug and production signing credentials separate.
+- Retain build logs and release metadata.
+
+10. Device qualification
+
+- Test clean installation, first launch, runtime setup, container creation, application launch, and cleanup on physical ARM64 Android devices.
+- Test every Android version and GPU family the project claims to support.
+- Validate native libraries on devices using both 4 KB and 16 KB memory pages before claiming support for both.
+- Record crashes, application-not-responding events, memory use, storage requirements, and repeatable compatibility results.
+- Remove personal identifiers and private device details from any public test report.
+
+Known feature boundaries
+
+Android USB device discovery is not the same as Windows USB passthrough. WSL and Windows service-manager concepts from the original design are not verified runtime features. Do not advertise them as implemented until a real backend and end-to-end tests exist.
+
+Release decision
+
+A production release is acceptable only when the runtime source and payload are verified, automated checks pass, release signing is external to source control, supported hardware has completed acceptance testing, and every advertised feature works end to end.
+
+Record the evidence for each release gate. If a requirement has not been tested, mark it as not tested rather than assuming that it works.
