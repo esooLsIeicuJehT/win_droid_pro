@@ -71,3 +71,9 @@ Back up valuable containers and imported application files before uninstalling t
 Compatibility reports
 
 When reporting a problem, include the application name and version, Android version, device GPU family, selected profile, resolution, error message, and steps needed to reproduce the issue. Share only the technical details required to investigate the problem.
+
+
+Network setting limitation
+--------------------------
+
+The container networking option currently changes Windows Internet Settings proxy values. It does not create a firewall, block direct network sockets, or isolate an application from the network. Software that ignores the proxy can still connect. Do not rely on this option to safely run untrusted Windows applications.
