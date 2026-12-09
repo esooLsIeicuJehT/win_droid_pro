@@ -30,7 +30,7 @@ class RegistryManager @Inject constructor(
     internal fun generateRegContent(keyPath: String, valueName: String, value: String): String {
         require(keyPath.isNotBlank()) { "Registry key path must not be blank" }
         return ("Windows Registry Editor Version 5.00\n" +
-            generateRegFragment(keyPath, valueName, value)).trimEnd()
+            generateRegFragment(keyPath, valueName, value))
     }
 
     suspend fun setRegistryValue(
