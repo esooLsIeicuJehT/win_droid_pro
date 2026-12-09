@@ -1,26 +1,73 @@
-# Using WinDroid Pro
+Using WinDroid Pro
 
-1. Install the ARM64 APK on Android 8 or later. Android may show an older-target warning because the Wine runtime requires API-28 execution behavior.
-2. Keep at least 4 GB free initially, plus storage for your games, and open **Install runtime**. Keep the app open until setup finishes. Setup is bundled and does not require downloading runtime binaries.
-3. Open **Manage Containers**, tap **+**, name the container and select **Mali / lower memory** for a Mali phone. Launch its Windows desktop before importing games.
-4. Open **Game library → Import folder** and pick the complete, already-extracted game folder. Import supporting DLLs/data alongside the EXE. **Import files** is useful for standalone installers. Zip/7z/RAR extraction is not built in.
-5. Tap an executable and choose its container. Imported folders use **D:** in new containers; advanced containers keep their existing mappings and receive a free drive letter when needed. Software installed inside a container uses **C:**. Deleting a container removes its C: files/settings while imported game folders remain shared.
-6. Use **Runtime settings** and its drawer → **Containers** to edit graphics, resolution, Wine components and other advanced settings. **Touch and controller layouts** opens the input editor. In a Windows session, Android Back opens the runtime drawer; choose Exit to end the session before launching another game or container.
+Installation and first launch
 
-## Starting on a 4 GB Mali phone
+1. Install the ARM64 APK on a compatible Android device. The application currently targets Android API 28 because of the runtime execution requirements.
+2. Keep several gigabytes of free storage available for the runtime and additional space for applications and games.
+3. Open the application and select Install runtime. Keep the application open until setup finishes.
+4. Open Manage Containers, create a container, and choose a graphics profile. The available profiles have different compatibility and performance trade-offs.
+5. Start the Windows desktop and confirm that display, touch, keyboard, controller input, and audio behave as expected.
 
-Try 800×600 with Vortek/Gladio and DXVK first. For older games that draw incorrectly, create a separate **Older games / compatibility** container (640×480, WineD3D/VirGL). Compatibility varies by game and phone driver. Vortek uses the phone's Vulkan support; Turnip targets Qualcomm Adreno and is not the Mali profile.
+Importing an application
 
-Start with a simple Windows program and older, lightweight games. Lower resolution helps GPU load; it does not fix unsupported APIs, missing Windows components, DRM, anti-cheat or insufficient CPU/RAM. Root and RAM Boost cannot guarantee performance. No PS4, Switch or 3DS emulator is included.
+1. Open Game library and choose Import folder.
+2. Select the complete, already-extracted Windows application folder.
+3. Include supporting DLL files, data files, and subfolders. The executable may depend on files that sit beside it.
+4. Select the imported executable and choose the container in which it should run.
+5. Use Import files for standalone installers or individual files when a complete folder is not available.
 
-## Troubleshooting
+Archive extraction for ZIP, 7z, and RAR files is not built in. Extract archives before importing them.
 
-- Setup failure: read the displayed error, free storage and retry. Interrupted setup stages are cleaned safely, and existing runtime/container backups are preserved during replacement.
-- Desktop stays on startup: the screen shows the current step and elapsed time. After three minutes, choose **Keep waiting**, **View report**, or **Exit**. The warning does not delete or reset the container. Process failures display an error immediately. **Startup report** on the home screen reopens the saved report; use **Copy** to provide the error text. The report includes device/page-size information, launch stages and recent Wine/Box64 output, stays on the phone and is replaced by the next session.
-- Game will not open: test the Windows desktop, confirm the whole game folder was imported, then try the compatibility profile. Some installers require additional Windows components from the advanced container editor.
-- Need logs: enable Wine/Box64 logging in Runtime settings, reproduce the failure, and use the session drawer's Logs view. The [test plan](TEST_PLAN.md) lists information needed for useful reports.
-- USB: the USB screen inventories Android devices. It does not install Windows drivers or route arbitrary USB tools into Wine.
+Imported folders are shared through the D: drive in new containers. Existing containers retain their configured mappings and receive an available drive letter when needed. Software installed inside a container uses the C: drive. Removing a container removes its own C: files and settings, but does not remove shared imported folders.
 
-Back up valuable data before uninstalling or clearing app storage; those actions remove local games and containers. The advanced runtime UI includes container export/import functions. Keep your original game files as well.
+Graphics and compatibility
 
-**WinDroid Pro Check** is a separate diagnostic installation. Install its runtime and create a Mali container inside it, then launch the desktop and use **Startup report → Copy**. It leaves the normal WinDroid Pro install intact and needs its own free storage. Each CI test APK may have a different debug signer; this diagnostic app avoids replacing your normal installation.
+The available graphics profiles are starting points. The best choice depends on the device GPU, Android graphics drivers, Vulkan support, the Windows application, and its rendering requirements.
+
+Use the default profile for an initial test. If an application displays incorrectly or fails to start, create a separate container with the compatibility profile and a lower resolution. Change one setting at a time so the cause of a change is clear.
+
+Vortek uses the device's Vulkan support. Turnip is intended for Qualcomm Adreno graphics and is not a universal graphics driver. Do not select a driver solely because its name sounds faster.
+
+Lower resolutions can reduce graphics workload, but they cannot fix unsupported Windows APIs, missing dependencies, DRM restrictions, anti-cheat requirements, or insufficient CPU and memory resources. Root access and storage-backed memory expansion do not guarantee compatibility or performance.
+
+Runtime settings
+
+Use Runtime settings to review the options supported by the installed runtime. Some advanced options depend on the selected container and graphics backend. A setting should only be considered supported when it changes actual runtime behavior.
+
+During a Windows session, Android Back opens the runtime drawer. Use Exit to close the session before starting another application or container.
+
+Troubleshooting
+
+Runtime setup fails
+- Read the displayed error and confirm that sufficient storage is available.
+- Retry setup after resolving the reported problem.
+- Do not clear application data unless you have backed up containers and imported files.
+
+The Windows desktop does not appear
+- Review the startup stage and elapsed time shown by the application.
+- If startup takes longer than expected, choose Keep waiting, View report, or Exit.
+- Exiting the wait screen should not delete the container.
+- Open Startup report from the home screen to review the latest saved diagnostics.
+
+An application will not start
+- Confirm that the Windows desktop opens correctly.
+- Check that the complete application folder and its supporting files were imported.
+- Try the compatibility profile in a separate container.
+- Review the application's Windows requirements. Some programs require additional runtime components.
+
+Logs and diagnostics
+- Enable Wine or Box64 logging in Runtime settings when needed.
+- Reproduce the issue and open the Logs view from the session drawer.
+- Review diagnostic reports before sharing them. Remove usernames, private file paths, device identifiers, and unrelated personal information.
+
+USB support
+
+The USB screen lists devices detected by Android. Device discovery is not the same as Windows USB passthrough. The current application does not provide general Windows driver installation or arbitrary USB device routing into Wine.
+
+Backups and removal
+
+Back up valuable containers and imported application files before uninstalling the application or clearing its storage. Those actions can remove local containers, runtime data, and imported files. The advanced runtime interface includes container export and import functions.
+
+Compatibility reports
+
+When reporting a problem, include the application name and version, Android version, device GPU family, selected profile, resolution, error message, and steps needed to reproduce the issue. Share only the technical details required to investigate the problem.
