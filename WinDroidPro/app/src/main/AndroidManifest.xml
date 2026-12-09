@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    
-    <!-- USB OTG Support -->
+
+    <!-- USB support is optional. Android still asks the user to grant access. -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
-    
-    <!-- OpenGL ES 3.0+ -->
+
+    <!-- The current rendering path requires OpenGL ES 3.0 or later. -->
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 
-    <!-- Vulkan Support -->
+    <!-- Vulkan is detected at runtime and is not required for installation. -->
     <uses-feature
         android:name="android.hardware.vulkan.version"
         android:version="0x401000"
@@ -56,17 +58,18 @@
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTask" />
 
-        <!-- Settings Activity -->
-        <activity android:name=".ui.library.GameLibraryActivity" android:exported="false"
+        <activity
+            android:name=".ui.library.GameLibraryActivity"
+            android:exported="false"
             android:theme="@style/Theme.WinDroidPro" />
+
         <activity
             android:name=".ui.settings.SettingsActivity"
             android:exported="false"
             android:theme="@style/Theme.WinDroidPro"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
-        
-        <!-- USB Device Receiver -->
+
         <receiver
             android:name=".usb.UsbDeviceReceiver"
             android:exported="true">
