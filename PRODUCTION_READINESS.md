@@ -3,7 +3,7 @@ WinDroid Pro production readiness
 
 Current status: pre-production and not release-cleared.
 
-The latest workflow run on master failed during the Android build step. The binary relocation tests completed, but the application build did not. Fixing a compile error is only the first gate; a successful build does not prove that the runtime installs, a Windows application launches, or the experience is stable on supported hardware.
+The latest verified master workflow run on 2026-12-17 passed both Android build matrix variants, including unit tests, lint, binary relocation checks, and runtime packaging verification. This confirms the automated checks for that commit; it does not prove that the runtime installs, a Windows application launches, or the experience is stable on supported hardware.
 
 Verified repository observations
 
@@ -11,7 +11,7 @@ Verified repository observations
 - The Winlator engine is included as a pinned submodule at 3981d86efa4f333b2a34a7da8b6521476cd8c8b9 and has its own LGPL 2.1 license.
 - Release signing values are read from Gradle properties or environment variables rather than literal passwords in the current app build file.
 - The build workflow includes unit tests, lint, binary relocation checks, runtime APK verification, and debug artifact upload.
-- The current build workflow failed on the Android build step. The exact CI error log still needs review.
+- The latest verified CI run passed both configured build variants. Physical-device and end-to-end runtime validation remain outstanding.
 - The service manager source contained an invalid reference to an undefined action variable. This branch corrects that implementation and makes its errors more useful.
 - The Android manifest used a tools:ignore attribute without declaring the tools XML namespace. This branch corrects the namespace declaration.
 - The manifest still requests legacy external storage permissions. Their necessity and replacement must be reviewed before a release.
@@ -83,7 +83,7 @@ Release gates
 
 - Test touch, mouse, keyboard, gamepad, clipboard, audio output, and audio input separately.
 - Verify attach, detach, claim, release, control transfer, and bulk transfer behavior on physical USB hardware.
-- Add timeouts and cancellation for blocking operations. The current native USB read path calls `poll` with an infinite timeout, and coroutine cancellation does not interrupt that native wait. Replace it with a bounded, cancellable read design before treating USB reads as production-ready.
+- Native USB reads use a 250 ms poll timeout and retry sentinel. The Kotlin read loop checks coroutine cancellation between native calls, limiting cancellation delay to approximately one poll interval under normal scheduling. Physical attach, detach, unplug, concurrent close, and transfer tests are still required before treating USB as production-ready.
 - Document tested device classes and limitations.
 - Do not advertise Windows guest USB passthrough until guest integration exists and passes end-to-end tests.
 - Do not claim audio or controller support based only on the presence of a UI setting or native library.
