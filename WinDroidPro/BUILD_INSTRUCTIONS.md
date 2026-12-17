@@ -51,13 +51,44 @@ To build the separate diagnostic installation, add -PwindroidCheck=true to the G
 
 Release build
 
-Run:
+The release variant is signed by Gradle using a production keystore supplied outside source control. Before the first release, create a keystore only if this application has not already been distributed. If an earlier release exists, use the same signing identity so users can install updates.
+
+Keep the keystore in a protected location outside the repository and make a secure backup. Do not commit the keystore, passwords, or signing properties. Configure these environment variables in the shell or release build environment:
+
+- WINDROID_RELEASE_STORE_FILE: absolute path to the keystore file.
+- WINDROID_RELEASE_STORE_PASSWORD: keystore password.
+- WINDROID_RELEASE_KEY_ALIAS: alias of the signing key.
+- WINDROID_RELEASE_KEY_PASSWORD: signing key password.
+
+For a first release only, a keystore can be created with keytool:
 
 ```sh
+mkdir -p "$HOME/.keys"
+keytool -genkeypair -v \
+  -keystore "$HOME/.keys/windroid-release.jks" \
+  -alias windroid-release \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Set the four environment variables using your own values, then build:
+
+```sh
+export WINDROID_RELEASE_STORE_FILE="$HOME/.keys/windroid-release.jks"
+export WINDROID_RELEASE_STORE_PASSWORD="your-keystore-password"
+export WINDROID_RELEASE_KEY_ALIAS="windroid-release"
+export WINDROID_RELEASE_KEY_PASSWORD="your-key-password"
 ./gradlew :app:assembleRelease
 ```
 
-The release APK is unsigned by default. Sign it with a production key generated and stored outside the repository. Use Android SDK zipalign and apksigner to align and sign the package, then verify the signature. Never use a development key or commit signing credentials. Keep the same signing identity for future application updates.
+Use a secrets manager or protected CI secrets for automated builds. Avoid placing passwords directly in shell history or committed Gradle property files. The release build fails before packaging if the required values are missing or the keystore file does not exist.
+
+Verify the generated APK signature with the Android SDK build tools:
+
+```sh
+apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+Keep the signing identity and keystore backup for the lifetime of the application. Losing the key can prevent existing installations from receiving updates.
 
 GitHub Actions
 
