@@ -172,9 +172,9 @@ tasks.register('verifyRuntimeAssets') {
 
         if (!failures.isEmpty()) {
             throw new GradleException(
-                "WinDroid Pro runtime assets are not release-ready:\\n - " +
-                    failures.join('\\n - ') +
-                    "\\nRestore the pinned runtime payload and rerun runtime preparation."
+                "WinDroid Pro runtime assets are not release-ready:\n - " +
+                    failures.join('\n - ') +
+                    "\nRestore the pinned runtime payload and rerun runtime preparation."
             )
         }
     }
