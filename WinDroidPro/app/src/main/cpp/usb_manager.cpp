@@ -5,7 +5,6 @@
 #include <android/log.h>
 #include <linux/usbdevice_fs.h>
 #include <sys/ioctl.h>
-#include <fcntl.h>
 #include <unistd.h>
 #include <poll.h>
 
@@ -14,6 +13,8 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 constexpr int USB_WRITE_TIMEOUT_MS = 2000;
+constexpr int USB_READ_POLL_TIMEOUT_MS = 250;
+constexpr int USB_READ_RETRY = -2;
 constexpr int SMALL_WRITE_THRESHOLD = 4096;
 constexpr int SMALL_TRANSFER_THRESHOLD = 16384;
 
@@ -76,13 +77,8 @@ Java_com_windroidpro_usb_NativeUsbManager_nativeOpenDevice(
         return -1;
     }
 
-    const int flags = fcntl(fd, F_GETFL);
-    if (flags < 0 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) < 0) {
-        LOGE("Failed to configure USB device descriptor: %s", strerror(errno));
-        close(fd);
-        env->ReleaseStringUTFChars(devicePath, path);
-        return -1;
-    }
+    // Keep the descriptor non-blocking. Reads use short poll slices so JNI
+    // returns periodically and the Kotlin caller can observe cancellation.
 
     env->ReleaseStringUTFChars(devicePath, path);
     LOGI("USB device opened successfully, fd: %d", fd);
@@ -122,9 +118,10 @@ Java_com_windroidpro_usb_NativeUsbManager_nativeReadDevice(
 
     int poll_result;
     do {
-        poll_result = poll(&pfd, 1, -1);
+        poll_result = poll(&pfd, 1, USB_READ_POLL_TIMEOUT_MS);
     } while (poll_result < 0 && errno == EINTR);
 
+    if (poll_result == 0) return USB_READ_RETRY;
     if (poll_result < 0) {
         LOGE("Poll failed: %s", strerror(errno));
         return -1;
@@ -138,11 +135,15 @@ Java_com_windroidpro_usb_NativeUsbManager_nativeReadDevice(
     if (buf == nullptr) return -1;
 
     const ssize_t bytes_read = read(fd, buf, static_cast<size_t>(length));
+    if (bytes_read < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        env->ReleaseByteArrayElements(buffer, buf, JNI_ABORT);
+        return USB_READ_RETRY;
+    }
     if (bytes_read < 0) {
         LOGE("Failed to read from USB device: %s", strerror(errno));
     }
 
-    env->ReleaseByteArrayElements(buffer, buf, 0);
+    env->ReleaseByteArrayElements(buffer, buf, bytes_read >= 0 ? 0 : JNI_ABORT);
     return static_cast<jint>(bytes_read);
 }
 
