@@ -87,6 +87,7 @@ object NativeUsbManager {
         while (true) {
             currentCoroutineContext().ensureActive()
             val result = readAttempt()
+            currentCoroutineContext().ensureActive()
             if (result != READ_RETRY) return result
         }
     }
