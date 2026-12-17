@@ -6,6 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -14,6 +16,9 @@ import timber.log.Timber
  * Low-level USB Manager interfacing with native USB code.
  */
 object NativeUsbManager {
+    // Native poll timeout is finite so a cancelled coroutine regains control promptly.
+    internal const val READ_RETRY = -2
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _isLibraryLoaded = MutableStateFlow(false)
     val isLibraryLoaded: StateFlow<Boolean> = _isLibraryLoaded
@@ -74,7 +79,16 @@ object NativeUsbManager {
     suspend fun readDevice(fd: Int, buffer: ByteArray, length: Int): Int = withContext(Dispatchers.IO) {
         validateBufferLength(buffer, length)
         awaitLibraryLoad()
-        nativeReadDevice(fd, buffer, length)
+        readUntilResult { nativeReadDevice(fd, buffer, length) }
+    }
+
+    /** Retry native poll timeouts while checking cancellation between bounded JNI calls. */
+    internal suspend fun readUntilResult(readAttempt: () -> Int): Int {
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val result = readAttempt()
+            if (result != READ_RETRY) return result
+        }
     }
 
     suspend fun writeDevice(fd: Int, buffer: ByteArray, length: Int): Int = withContext(Dispatchers.IO) {
