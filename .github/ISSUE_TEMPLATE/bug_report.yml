@@ -1,0 +1,82 @@
+name: Bug report
+description: Report a reproducible problem in WinDroid Pro.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before submitting, check whether the issue already exists. Never include passwords, signing keys, access tokens, serial numbers, private paths, or unredacted diagnostic archives.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the problem in plain language.
+      placeholder: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest reliable sequence that triggers the problem.
+      placeholder: |
+        1. Open the app
+        2. Create or select a container
+        3. Start the affected action
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: WinDroid Pro version or commit
+      placeholder: Version number or commit SHA
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      placeholder: Android major version
+    validations:
+      required: true
+  - type: input
+    id: device-class
+    attributes:
+      label: Device and processor class
+      description: Share only what is relevant. Do not post serial numbers or unique identifiers.
+      placeholder: ARM64 phone or tablet, SoC family, GPU family
+    validations:
+      required: false
+  - type: dropdown
+    id: runtime-state
+    attributes:
+      label: Runtime state
+      options:
+        - Runtime has not been installed
+        - Runtime setup completed
+        - Container created
+        - Windows application launched
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs
+      description: Remove usernames, private paths, tokens, serial numbers, and unrelated personal information.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I removed personal and sensitive information from logs.
+          required: true
+        - label: I have not included proprietary game files or copyrighted application data.
+          required: true

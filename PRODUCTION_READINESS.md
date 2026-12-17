@@ -49,6 +49,7 @@ Release gates
 - Review every exported activity, receiver, service, provider, intent filter, and file-sharing path.
 - Require explicit Android USB permission and validate the lifetime and ownership of every file descriptor.
 - Review network access, imported executable handling, archive extraction, path validation, and native entry points.
+- The current container networking toggle only changes Windows Internet Settings proxy values. It does not block direct sockets or provide a network sandbox. Do not use it as a security boundary for untrusted applications.
 - Test the app under current Android background execution, notification, and foreground-service rules.
 
 4. Graphics integration
@@ -82,7 +83,7 @@ Release gates
 
 - Test touch, mouse, keyboard, gamepad, clipboard, audio output, and audio input separately.
 - Verify attach, detach, claim, release, control transfer, and bulk transfer behavior on physical USB hardware.
-- Add timeouts and cancellation for blocking operations.
+- Add timeouts and cancellation for blocking operations. The current native USB read path calls `poll` with an infinite timeout, and coroutine cancellation does not interrupt that native wait. Replace it with a bounded, cancellable read design before treating USB reads as production-ready.
 - Document tested device classes and limitations.
 - Do not advertise Windows guest USB passthrough until guest integration exists and passes end-to-end tests.
 - Do not claim audio or controller support based only on the presence of a UI setting or native library.
