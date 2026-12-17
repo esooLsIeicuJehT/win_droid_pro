@@ -245,7 +245,7 @@ dependencies {
     implementation 'com.google.accompanist:accompanist-systemuicontroller:0.34.0'
 
     // Scoped file access
-    implementation 'androidx.documentfile:documentfile:1.0.1'
+    implementation 'androidx.documentfile:documentfile:1.1.0'
     
     // Compression
     implementation 'org.apache.commons:commons-compress:1.25.0'
