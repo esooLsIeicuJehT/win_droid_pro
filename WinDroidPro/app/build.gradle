@@ -23,13 +23,14 @@ def releaseSigningConfigured = [
 ].every { value -> value != null && !value.trim().isEmpty() }
 
 def requiredRuntimeAssets = [
-    'wine-9.0-x86.tar.xz',
-    'wine-9.0-x86_64.tar.xz',
-    'box64.tar.xz',
-    'mesa.tar.xz',
-    'dxvk.tar.xz',
-    'vkd3d.tar.xz'
+    'rootfs.tzst',
+    'rootfs_patches.tzst',
+    'container_pattern.tzst',
+    'box64/box64-0.4.4.tzst',
+    'graphics_driver/vortek-2.1.tzst'
 ]
+def preparedRuntimeDirectory = project(':runtime').layout.buildDirectory.dir('prepared')
+
 
 android {
     namespace 'com.windroidpro'
@@ -122,47 +123,62 @@ android {
 
 tasks.register('verifyRuntimeAssets') {
     group = 'verification'
-    description = 'Fails release builds when required emulator runtime archives are missing or placeholders.'
+    description = 'Verifies the pinned Winlator runtime archives prepared for the release APK.'
+    dependsOn project(':runtime').tasks.named('prepareRuntime')
 
     doLast {
         def failures = []
-        requiredRuntimeAssets.each { assetName ->
-            def assetFile = file("src/main/assets/${assetName}")
-            if (!assetFile.isFile()) {
-                failures << "${assetName}: missing"
-                return
+        def preparedDir = preparedRuntimeDirectory.get().asFile
+        def assetsDir = new File(preparedDir, 'assets')
+        def reportFile = new File(preparedDir, 'prepared.json')
+
+        if (!reportFile.isFile()) {
+            failures << 'prepared.json: missing runtime preparation report'
+        } else {
+            def report = new groovy.json.JsonSlurper().parse(reportFile)
+            def archiveNames = report.archiveReplacements?.keySet()?.collect { it.toString() } ?: []
+
+            requiredRuntimeAssets.each { assetName ->
+                if (!archiveNames.contains(assetName)) {
+                    failures << "${assetName}: missing from the pinned runtime archive inventory"
+                }
             }
 
-            if (assetFile.length() < 1024L) {
-                failures << "${assetName}: ${assetFile.length()} bytes (placeholder or corrupt)"
-                return
-            }
+            archiveNames.each { assetName ->
+                def assetFile = new File(assetsDir, assetName)
+                if (!assetFile.canonicalPath.startsWith(assetsDir.canonicalPath + File.separator)) {
+                    failures << "${assetName}: invalid archive path in preparation report"
+                    return
+                }
+                if (!assetFile.isFile()) {
+                    failures << "${assetName}: missing from prepared runtime assets"
+                    return
+                }
+                if (assetFile.length() < 1024L) {
+                    failures << "${assetName}: ${assetFile.length()} bytes (placeholder or corrupt)"
+                    return
+                }
 
-            byte[] header = new byte[6]
-            int bytesRead = assetFile.withInputStream { input -> input.read(header) }
-            boolean isXz = bytesRead == 6 &&
-                (header[0] & 0xff) == 0xfd &&
-                (header[1] & 0xff) == 0x37 &&
-                (header[2] & 0xff) == 0x7a &&
-                (header[3] & 0xff) == 0x58 &&
-                (header[4] & 0xff) == 0x5a &&
-                (header[5] & 0xff) == 0x00
-
-            if (!isXz) {
-                failures << "${assetName}: invalid XZ header"
+                byte[] header = new byte[4]
+                int bytesRead = assetFile.withInputStream { input -> input.read(header) }
+                boolean isZstandard = bytesRead == 4 &&
+                    (header[0] & 0xff) == 0x28 &&
+                    (header[1] & 0xff) == 0xb5 &&
+                    (header[2] & 0xff) == 0x2f &&
+                    (header[3] & 0xff) == 0xfd
+                if (!isZstandard) failures << "${assetName}: invalid Zstandard frame header"
             }
         }
 
         if (!failures.isEmpty()) {
             throw new GradleException(
-                "WinDroid Pro runtime assets are not release-ready:\n - " +
-                    failures.join('\n - ') +
-                    "\nReplace every placeholder with the audited runtime payload before assembling a release."
+                "WinDroid Pro runtime assets are not release-ready:\\n - " +
+                    failures.join('\\n - ') +
+                    "\\nRestore the pinned runtime payload and rerun runtime preparation."
             )
         }
     }
 }
-
 tasks.register('verifyReleaseSigning') {
     group = 'verification'
     description = 'Requires release signing material to be supplied outside source control.'
