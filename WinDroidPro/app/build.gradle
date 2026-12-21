@@ -33,6 +33,15 @@ def preparedRuntimeDirectory = project(':runtime').layout.buildDirectory.dir('pr
 
 
 android {
+    signingConfigs {
+        release {
+            if (releaseStoreFilePath != null) storeFile file(releaseStoreFilePath)
+            if (releaseStorePassword != null) storePassword releaseStorePassword
+            if (releaseKeyAlias != null) keyAlias releaseKeyAlias
+            if (releaseKeyPassword != null) keyPassword releaseKeyPassword
+        }
+    }
+
     namespace 'com.windroidpro'
     compileSdk 35
     ndkVersion '27.2.12479018'
@@ -65,6 +74,7 @@ android {
 
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
