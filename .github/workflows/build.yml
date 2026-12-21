@@ -38,7 +38,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Install build tools
         run: |
           python3 -m pip install -r scripts/requirements.txt
